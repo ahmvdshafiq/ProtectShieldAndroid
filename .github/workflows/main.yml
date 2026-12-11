@@ -13,8 +13,16 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Add Google Maven Central mirror
+      - name: Extract project & add Maven mirror
         run: |
+          if [ ! -f "app/build.gradle.kts" ] && [ -f "ProtectShieldAndroid.zip" ]; then
+            unzip -o ProtectShieldAndroid.zip -d extracted_src
+            APP_GRADLE=$(find extracted_src -name "build.gradle.kts" -path "*/app/build.gradle.kts" | head -n 1)
+            PROJECT_DIR=$(dirname $(dirname "$APP_GRADLE"))
+            cp -rf "$PROJECT_DIR"/* .
+            rm -rf extracted_src
+          fi
+
           python3 - << 'EOF'
           from pathlib import Path
 
