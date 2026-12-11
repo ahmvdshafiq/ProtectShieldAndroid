@@ -13,13 +13,39 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Extract project from zip
+      - name: Extract project from zip and fix regex escapes
         run: |
           unzip -o ProtectShieldAndroid.zip -d extracted_src
           APP_GRADLE=$(find extracted_src -name "build.gradle.kts" -path "*/app/build.gradle.kts" | head -n 1)
           PROJECT_DIR=$(dirname $(dirname "$APP_GRADLE"))
           cp -rf "$PROJECT_DIR"/* .
           rm -rf extracted_src
+
+          python3 - << 'EOF'
+          import re
+          from pathlib import Path
+
+          target = Path("app/src/main/java/com/example/protectapp/services/AppGuardAccessibilityService.kt")
+          content = target.read_text(encoding="utf-8")
+
+          replacement = """private val blockedSearchPatterns = listOf(
+              Regex(\"\"\"\\bp[0o]rn(hub|o|ography|star|s)?\\b\"\"\", RegexOption.IGNORE_CASE),
+              Regex(\"\"\"\\b(xvideos|xnxx|xhamster|redtube|youporn|brazzers|chaturbate|onlyfans|spankbang|eporner|tube8|beeg|porntube|tnaflix|rule34|nhentai|hanime|hentai)\\b\"\"\", RegexOption.IGNORE_CASE),
+              Regex(\"\"\"\\bxxx+\\b\"\"\", RegexOption.IGNORE_CASE),
+              Regex(\"\"\"\\bnsfw\\b\"\"\", RegexOption.IGNORE_CASE),
+              Regex(\"\"\"\\b(sex\\s*video|sexy\\s*video|nude|nudes|naked|boobs|tits|pussy|dick|cock|blowjob|handjob|anal|milf|stepmom|stepsis|camgirl|jav\\s*hd|uncensored\\s*jav|bokep|lucah|melayu\\s*sex|tetek|pantat)\\b\"\"\", RegexOption.IGNORE_CASE)
+          )"""
+
+          updated, count = re.subn(
+              r"private val blockedSearchPatterns\s*=\s*listOf\(.*?\n\s*\)",
+              replacement,
+              content,
+              flags=re.DOTALL,
+          )
+          assert count == 1, f"Expected to replace 1 blockedSearchPatterns block, got {count}"
+          target.write_text(updated, encoding="utf-8")
+          print("Successfully updated blockedSearchPatterns with raw strings.")
+          EOF
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
