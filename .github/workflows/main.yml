@@ -24,11 +24,21 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
+      - name: Diagnose project layout
+        run: |
+          echo "== repo root =="; ls -la
+          echo "== settings file =="; cat settings.gradle* || echo "NO SETTINGS FILE"
+          echo "== root build file =="; cat build.gradle* || echo "NO ROOT BUILD FILE"
+          echo "== app folder =="; ls -la app || echo "NO app FOLDER"
+          echo "== app build file =="; cat app/build.gradle* || echo "NO APP BUILD FILE"
+          echo "== gradle projects =="; gradle projects
+
       - name: Build Debug APK
-        run: gradle assembleDebug
+        run: gradle assembleDebug --stacktrace
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: ProtectShield-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
