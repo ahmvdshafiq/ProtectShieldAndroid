@@ -26,10 +26,11 @@ jobs:
 
       - name: Extract project from zip
         run: |
-          if [ -d app ]; then
-            echo "app folder already in repo, skipping zip"
+          if ls app/build.gradle* >/dev/null 2>&1; then
+            echo "Full app module already in repo, skipping zip"
             exit 0
           fi
+          # Files committed under app/ in the repo win over the copies in the zip
           unzip -q ProtectShieldAndroid.zip -d _extracted
           APP_BUILD=$(find _extracted -path '*/app/build.gradle*' | head -n1)
           if [ -z "$APP_BUILD" ]; then
@@ -38,7 +39,8 @@ jobs:
             exit 1
           fi
           SRC=$(dirname "$(dirname "$APP_BUILD")")
-          cp -r "$SRC/app" .
+          mkdir -p app
+          cp -rn "$SRC/app/." app/
           if [ -f "$SRC/gradle.properties" ]; then
             cp "$SRC/gradle.properties" .
           elif [ ! -f gradle.properties ]; then
