@@ -13,6 +13,21 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Add Google Maven Central mirror
+        run: |
+          python3 - << 'EOF'
+          from pathlib import Path
+
+          mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }\n        '
+          for gradle_file in ["settings.gradle.kts", "build.gradle.kts"]:
+              p = Path(gradle_file)
+              if p.exists():
+                  txt = p.read_text(encoding="utf-8")
+                  if "maven-central.storage-download.googleapis.com" not in txt:
+                      txt = txt.replace("mavenCentral()", mirror + "mavenCentral()")
+                      p.write_text(txt, encoding="utf-8")
+          EOF
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -24,45 +39,11 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Extract project from zip
-        run: |
-          if ls app/build.gradle* >/dev/null 2>&1; then
-            echo "Full app module already in repo, skipping zip"
-            exit 0
-          fi
-          # Files committed under app/ in the repo win over the copies in the zip
-          unzip -q ProtectShieldAndroid.zip -d _extracted
-          APP_BUILD=$(find _extracted -path '*/app/build.gradle*' | head -n1)
-          if [ -z "$APP_BUILD" ]; then
-            echo "No app/build.gradle(.kts) found inside the zip"
-            find _extracted -maxdepth 3
-            exit 1
-          fi
-          SRC=$(dirname "$(dirname "$APP_BUILD")")
-          mkdir -p app
-          cp -rn "$SRC/app/." app/
-          if [ -f "$SRC/gradle.properties" ]; then
-            cp "$SRC/gradle.properties" .
-          elif [ ! -f gradle.properties ]; then
-            printf "android.useAndroidX=true\norg.gradle.jvmargs=-Xmx2g\n" > gradle.properties
-          fi
-          rm -rf _extracted
-
-      - name: Diagnose project layout
-        run: |
-          echo "== repo root =="; ls -la
-          echo "== settings file =="; cat settings.gradle* || echo "NO SETTINGS FILE"
-          echo "== root build file =="; cat build.gradle* || echo "NO ROOT BUILD FILE"
-          echo "== app folder =="; ls -la app || echo "NO app FOLDER"
-          echo "== app build file =="; cat app/build.gradle* || echo "NO APP BUILD FILE"
-          echo "== gradle projects =="; gradle projects
-
       - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace
+        run: gradle assembleDebug --max-workers=2
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: ProtectShield-debug-apk
           path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
